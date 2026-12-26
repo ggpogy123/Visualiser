@@ -4,16 +4,39 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Audio Visualiser</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+    <h1> Audio Visualiser</h1>
+    <p id="songname">No song selected</p>
+
+    <div class="controls">
     <input type="file" id="file" accept="audio/*">
     <audio id="audio" controls></audio>
+    </div>
     <canvas id="canvas" width="800" height="300"></canvas>
-
+    <div class="modes">
+        <button class="modebtn active" data-mode="bars">Bars</button>
+        <button class="modebtn" data-mode="mirrored">Mirrored</button>
+        <button class="modebtn" data-mode="waveform">Waveform</button>
+    </div>
     <script>
         const file=document.getElementById("file");
         const audio=document.getElementById("audio");
         const canvas=document.getElementById("canvas");
+        const songname=document.getElementById("songname");
+
+        let mode="bars";
+        const modebtns=document.querySelectorAll(".modebtn");
+
+        modebtns.forEach(btn=>{
+            btn.onclick=()=>{
+                modebtns.forEach(b=>b.classList.remove("active"));
+                btn.classList.add("active");
+                mode=btn.dataset.mode;
+            }
+        })
         const ctx=canvas.getContext("2d");
 
 
@@ -21,6 +44,8 @@
             if(!file.files.length) return;
 
             audio.src=URL.createObjectURL(file.files[0]);
+            songname.textContent=file.files[0].name;
+            
         }
 
 
@@ -36,7 +61,7 @@
                 analyzer = audioCtx.createAnalyser();
                 source.connect(analyzer);
                 analyzer.connect(audioCtx.destination);
-                analyzer.fftSize=128;
+                analyzer.fftSize=1024;
                 data=new Uint8Array(analyzer.frequencyBinCount);
 
                 draw();
@@ -45,20 +70,51 @@
         }
 
         function draw(){
-            analyzer.getByteFrequencyData(data);
             ctx.clearRect(0,0,canvas.width,canvas.height);
+            if (mode==="waveform"){
+                analyzer.getByteTimeDomainData(data);
+                ctx.lineWidth=2;
+                ctx.strokeStyle="gainsboro";
+                ctx.beginPath();
+                const slicewidth=canvas.width/data.length;
+                 for (let i=0;i<data.length;i++){
+                const y=data[i]/255*canvas.height;
+                if (i===0){
+                    ctx.moveTo(0,y);
+                } else {
+                    ctx.lineTo(i*slicewidth,y);
+                }
+            }
+            ctx.stroke();
+        } else {
+            analyzer.getByteFrequencyData(data);
             const barWidth=canvas.width/data.length;
+        
+
 
             for (let i=0;i<data.length;i++){
-                const height=data[i];
-
-                ctx.fillRect(
-                    i*barWidth,
-                    canvas.height-height,
-                    barWidth-1,
-                    height
+                const height=data[i]/255*canvas.height;
+                ctx.fillStyle = `hsl(${i / data.length * 360 + 5}, 80%, 60%)`;
+                if (mode==="bars"){
+                
+                    ctx.fillRect(
+                        i*barWidth,
+                        canvas.height-height,
+                        barWidth-1,
+                        height
+                    );
+                } else if (mode==="mirrored"){
+                    
+                    ctx.fillRect(
+                        i*barWidth,
+                        (canvas.height-height)/2,
+                        barWidth-1,
+                        height
                 );
+                }
+                
             }
+        }
             requestAnimationFrame(draw);
         }
     </script>
